@@ -129,8 +129,15 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </div>
         </div>
 
-        <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-surface-container text-light-on-surface">
-          <span class="font-body text-label-md text-light-on-surface-variant ml-gutter-xs" data-design-text-token="label-md">Desember 2026</span>
+        <!-- Month Switcher Pill -->
+        <div class="flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface border border-light-outline-variant/40">
+          <button id="prev-month" type="button" aria-label="Bulan sebelumnya" class="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant hover:bg-light-tertiary-container hover:text-light-on-tertiary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+          </button>
+          <span id="current-month-label" class="font-body text-label-md text-light-on-surface-variant min-w-[110px] text-center select-none" data-design-text-token="label-md">Desember 2026</span>
+          <button id="next-month" type="button" aria-label="Bulan berikutnya" class="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant hover:bg-light-tertiary-container hover:text-light-on-tertiary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+          </button>
         </div>
       </div>
     </header>
@@ -148,7 +155,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </span>
           </header>
           <div class="flex flex-col gap-gutter-xs">
-            <p id="total-balance" class="font-headline text-display-lg-mobile md:text-display-lg tabular-nums" data-design-text-token="display-lg">Rp 1.960.000</p>
+            <p id="total-balance" class="font-headline text-display-lg-mobile md:text-display-lg tabular-nums" data-design-text-token="display-lg">Rp 0</p>
             <p class="font-body text-body-md text-light-on-primary-container/80" data-design-text-token="body-md">Saldo bersih saat ini</p>
           </div>
         </article>
@@ -162,7 +169,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </span>
           </header>
           <div class="flex flex-col gap-gutter-xs">
-            <p id="total-income" class="font-headline text-display-lg-mobile md:text-display-lg tabular-nums" data-design-text-token="display-lg">Rp 2.000.000</p>
+            <p id="total-income" class="font-headline text-display-lg-mobile md:text-display-lg tabular-nums" data-design-text-token="display-lg">Rp 0</p>
             <p class="font-body text-body-md text-light-on-secondary-container/80" data-design-text-token="body-md">Total pemasukan tercatat</p>
           </div>
         </article>
@@ -176,7 +183,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </span>
           </header>
           <div class="flex flex-col gap-gutter-xs">
-            <p id="total-expense" class="font-headline text-display-lg-mobile md:text-display-lg tabular-nums" data-design-text-token="display-lg">Rp 40.000</p>
+            <p id="total-expense" class="font-headline text-display-lg-mobile md:text-display-lg tabular-nums" data-design-text-token="display-lg">Rp 0</p>
             <p class="font-body text-body-md text-light-on-tertiary-container/80" data-design-text-token="body-md">Total pengeluaran tercatat</p>
           </div>
         </article>
@@ -276,25 +283,44 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
   <script>
     (function () {
+      const monthNames = [
+        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+      ];
+      const shortMonthNames = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+        'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+      ];
+
+      let activeMonth = 11; // 11 = Desember
+      let activeYear = 2026;
+
       const transactions = [
         {
           id: 1,
           description: 'Gaji Bulanan',
           amount: 0,
           type: 'income',
-          date: '10 Des 2026'
+          date: '10 Des 2026',
+          month: 11,
+          year: 2026
         },
         {
           id: 2,
           description: 'Uang makan',
           amount: 0,
           type: 'expense',
-          date: '10 Des 2026'
+          date: '10 Des 2026',
+          month: 11,
+          year: 2026
         }
       ];
 
       let currentFilter = 'all';
 
+      const prevMonthBtn = document.getElementById('prev-month');
+      const nextMonthBtn = document.getElementById('next-month');
+      const currentMonthLabel = document.getElementById('current-month-label');
       const form = document.getElementById('transaction-form');
       const descInput = document.getElementById('tx-description');
       const amountInput = document.getElementById('tx-amount');
@@ -312,11 +338,24 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         return 'Rp ' + absVal.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
       }
 
+      function getMonthlyTransactions() {
+        return transactions.filter(function (t) {
+          return t.month === activeMonth && t.year === activeYear;
+        });
+      }
+
+      function updateMonthUI() {
+        currentMonthLabel.textContent = monthNames[activeMonth] + ' ' + activeYear;
+        updateSummary();
+        renderList();
+      }
+
       function updateSummary() {
-        const income = transactions
+        const monthlyTx = getMonthlyTransactions();
+        const income = monthlyTx
           .filter(function (t) { return t.type === 'income'; })
           .reduce(function (sum, t) { return sum + t.amount; }, 0);
-        const expense = transactions
+        const expense = monthlyTx
           .filter(function (t) { return t.type === 'expense'; })
           .reduce(function (sum, t) { return sum + t.amount; }, 0);
         const balance = income - expense;
@@ -327,7 +366,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       }
 
       function renderList() {
-        const filtered = transactions.filter(function (t) {
+        const filtered = getMonthlyTransactions().filter(function (t) {
           return currentFilter === 'all' || t.type === currentFilter;
         });
 
@@ -376,6 +415,24 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         });
       }
 
+      prevMonthBtn.addEventListener('click', function () {
+        activeMonth--;
+        if (activeMonth < 0) {
+          activeMonth = 11;
+          activeYear--;
+        }
+        updateMonthUI();
+      });
+
+      nextMonthBtn.addEventListener('click', function () {
+        activeMonth++;
+        if (activeMonth > 11) {
+          activeMonth = 0;
+          activeYear++;
+        }
+        updateMonthUI();
+      });
+
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         const desc = descInput.value.trim();
@@ -384,12 +441,17 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
         if (!desc || isNaN(amount) || amount <= 0) return;
 
+        const today = new Date().getDate();
+        const formattedDate = today + ' ' + shortMonthNames[activeMonth] + ' ' + activeYear;
+
         transactions.unshift({
           id: Date.now(),
           description: desc,
           amount: amount,
           type: type,
-          date: '10 Des 2026'
+          date: formattedDate,
+          month: activeMonth,
+          year: activeYear
         });
 
         descInput.value = '';
@@ -424,8 +486,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         });
       });
 
-      updateSummary();
-      renderList();
+      updateMonthUI();
     })();
   </script>
 
